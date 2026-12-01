@@ -176,6 +176,16 @@ export class ArpLane {
   }
 
   /**
+   * The host's clock moved to `beat` (a Play from an earlier bar, a jump): the next step is the grid line there.
+   * The counts are kept: the lane goes on from where its pattern was, it doesn't start over.
+   */
+  seek(beat: number): void {
+    this.next = gridLine(beat, this.stepBeats);
+    this.last = null;
+    this.covered = null;
+  }
+
+  /**
    * Every step that starts in [fromBeat, toBeat), rests included. Call with windows that move forward. A window that
    * starts past the next step (the host stalled or jumped) skips ahead to the grid there; the skipped steps still count.
    */

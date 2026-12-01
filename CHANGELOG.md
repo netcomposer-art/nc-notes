@@ -7,6 +7,8 @@ rest are reachable). No change to any note stream; a lane without `shapes` plays
 
 - `ArpLaneSettings.shapes`: the 2–4 orders Shape moves through, left to right (default `LANE_SHAPES`).
   `LANE_SHAPE_ORDERS`: the orders allowed (every arp order but Off and Euclidean).
+- `ArpLane.seek(beat)`: the host's clock moved (a Play from an earlier bar); the next step is the grid line there and
+  the counts are kept.
 
 ## [0.16.0] - 2026-12-01
 
