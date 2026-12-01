@@ -119,3 +119,37 @@ test('unusable input is clamped, not thrown', () => {
   assert.equal(s.range, 4);
   assert.equal(s.gate, 10);
 });
+
+test('time signature: a 5/4 lane counts its own bars and meets 4/4 again every 5 bars', () => {
+  const out = lane({ interval: 4, barBeats: 5, beatUnit: 4 }).steps(0, 21);
+  const downbeats = out.filter(s => s.downbeat).map(s => s.beat);
+  assert.deepEqual(downbeats, [0, 5, 10, 15, 20]);
+  assert.deepEqual(out.filter(s => s.beat === 20).map(s => s.bar), [4]);
+  assert.ok(downbeats.includes(20) && 20 % 4 === 0); // a shared downbeat with the Studio's 4/4
+});
+
+test('time signature: 7/8 at 1/8 has seven steps to the bar and Density spreads over them', () => {
+  const l = lane({ barBeats: 7, beatUnit: 8, density: 3 / 7 });
+  const bar = l.steps(0, 3.5);
+  assert.equal(bar.length, 7);
+  assert.equal(bar.filter(s => s.midi !== null).length, 3);
+  assert.ok(bar[0].downbeat && bar[0].midi !== null);
+  assert.ok(l.steps(3.5, 4)[0].downbeat); // bar 2 starts at beat 3.5
+});
+
+test('Accent lifts the first step of each bar only', () => {
+  const out = lane({ interval: 4, velocity: 0.5, accent: 1, barBeats: 3, beatUnit: 4 }).steps(0, 6);
+  assert.deepEqual(out.map(s => s.velocity), [1, 0.5, 0.5, 1, 0.5, 0.5]);
+});
+
+test('changing the time signature never restarts the lane', () => {
+  const l = lane();
+  l.steps(0, 4);
+  l.set({ barBeats: 7, beatUnit: 8 });
+  const out = l.steps(4, 6);
+  assert.deepEqual(out.map(s => s.step), [8, 9, 10, 11]);
+  assert.equal(l.settings.barBeats, 7);
+  const bad = new ArpLane({ settings: { barBeats: 40, beatUnit: 5 } }).settings;
+  assert.equal(bad.barBeats, 16);
+  assert.equal(bad.beatUnit, 4);
+});

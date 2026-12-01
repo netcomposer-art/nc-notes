@@ -15,8 +15,9 @@ import { seededRandom } from './random.js';
 
 /** The orders Shape moves through, left to right: Up, Up/Down, Converge (outside-in), Random. */
 export const LANE_SHAPES: readonly ArpOrder[] = ['up', 'up-down', 'outside-in', 'random'];
-/** Density spreads its hits evenly over this many steps. */
-export const LANE_DENSITY_STEPS = 16;
+/** Time signature limits: 1–16 beats to the bar, on a 2, 4, 8 or 16 note. */
+export const LANE_MAX_BAR_BEATS = 16;
+export const LANE_BEAT_UNITS: readonly number[] = [2, 4, 8, 16];
 export const LANE_MAX_NOTES = 32;
 export const LANE_MAX_OCTAVES = 4;
 
@@ -27,7 +28,7 @@ export interface ArpLaneSettings {
   interval: number;
   /** 0–1 across LANE_SHAPES. In between, each step picks one of the two neighbours by chance. */
   shape: number;
-  /** 0–1: share of steps that play, spread evenly over LANE_DENSITY_STEPS. 1 = every step, 0 = silent. */
+  /** 0–1: share of each bar's steps that play, spread evenly over the bar. 1 = every step, 0 = silent. */
   density: number;
   /** 1–4 octaves, continuous. The fraction is the chance a note of the top octave stays up (else it plays an octave down). */
   range: number;
@@ -37,10 +38,20 @@ export interface ArpLaneSettings {
   gate: number;
   /** 0–1. */
   velocity: number;
+  /**
+   * Time signature (Peter, 2026-12-01): beats to the bar (1–16) over the beat unit (2, 4, 8, 16). The lane's own
+   * bar: Density spreads over it and Accent marks its first step. Bars count from beat 0, so a lane in 5/4 against
+   * the Studio's 4/4 drifts and meets again (every 5 bars). Default 4/4.
+   */
+  barBeats: number;
+  beatUnit: number;
+  /** 0–1: how much louder the first step of each bar plays (0 = no accent). */
+  accent: number;
 }
 
 export const DEFAULT_LANE: ArpLaneSettings = {
   notes: [], interval: 8, shape: 0, density: 1, range: 1, rotate: 0, gate: 75, velocity: 0.8,
+  barBeats: 4, beatUnit: 4, accent: 0,
 };
 
 /** One note (or a rest, `midi` null) a lane hands out. */
@@ -54,7 +65,13 @@ export interface LaneStep {
   step: number;
   /** The order this step used. */
   order: ArpOrder;
+  /** The lane's bar (its own time signature, counted from beat 0) and whether this step starts it. */
+  bar: number;
+  downbeat: boolean;
 }
+
+/** Length of one bar of `barBeats`/`beatUnit` in quarter-note beats (5/4 = 5, 7/8 = 3.5, 6/8 = 3). */
+export const laneBarLength = (barBeats: number, beatUnit: number) => barBeats * 4 / beatUnit;
 
 const clamp = (v: unknown, lo: number, hi: number, d: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d;
@@ -77,6 +94,9 @@ export function sanitizeLane(raw: Partial<ArpLaneSettings> | null | undefined): 
     rotate: clamp(r.rotate, 0, 1, DEFAULT_LANE.rotate),
     gate: clamp(r.gate, 10, 100, DEFAULT_LANE.gate),
     velocity: clamp(r.velocity, 0, 1, DEFAULT_LANE.velocity),
+    barBeats: Math.round(clamp(r.barBeats, 1, LANE_MAX_BAR_BEATS, DEFAULT_LANE.barBeats)),
+    beatUnit: LANE_BEAT_UNITS.includes(r.beatUnit as number) ? r.beatUnit as number : DEFAULT_LANE.beatUnit,
+    accent: clamp(r.accent, 0, 1, DEFAULT_LANE.accent),
   };
 }
 
@@ -160,12 +180,19 @@ export class ArpLane {
   }
 
   private take(beat: number): LaneStep {
-    const s = this.s, step = this.taken++;
-    const lengthBeats = this.stepBeats * s.gate / 100;
+    const s = this.s, step = this.taken++, g = this.stepBeats;
+    const lengthBeats = g * s.gate / 100;
     const order = this.orderFor();
-    const hits = Math.round(s.density * LANE_DENSITY_STEPS);
-    const hit = hits > 0 && euclidHit({ hits, steps: LANE_DENSITY_STEPS, rotate: 0 }, step);
-    if (!hit || !s.notes.length) return { beat, midi: null, velocity: 0, lengthBeats, step, order };
+    // The lane's own bar: where this step sits in it, and how many steps it holds at this rate.
+    const barLen = laneBarLength(s.barBeats, s.beatUnit);
+    const bar = Math.floor(beat / barLen + EPS);
+    const inBar = Math.max(0, Math.round((beat - bar * barLen) / g));
+    const downbeat = inBar === 0 && Math.abs(beat - bar * barLen) < g / 2;
+    const perBar = Math.max(1, Math.min(64, Math.round(barLen / g)));
+    const hits = Math.round(s.density * perBar);
+    const hit = hits > 0 && euclidHit({ hits, steps: perBar, rotate: 0 }, inBar);
+    const rest = { beat, midi: null, velocity: 0, lengthBeats, step, order, bar, downbeat };
+    if (!hit || !s.notes.length) return rest;
     const octaves = Math.ceil(s.range - EPS);
     const pool = lanePool(s.notes, octaves);
     const seq = arpeggioSequence(pool, order);
@@ -179,7 +206,8 @@ export class ArpLane {
       const top = Math.min(...s.notes) + 12 * (octaves - 1);
       if (midi >= top && this.random() >= frac) midi -= 12;
     }
-    return { beat, midi, velocity: s.velocity, lengthBeats, step, order };
+    const velocity = downbeat ? s.velocity + s.accent * (1 - s.velocity) : s.velocity;
+    return { beat, midi, velocity, lengthBeats, step, order, bar, downbeat };
   }
 
   /** Shape: the order for this step (between two neighbours, picked by chance). */
