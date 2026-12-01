@@ -153,3 +153,23 @@ test('changing the time signature never restarts the lane', () => {
   assert.equal(bad.barBeats, 16);
   assert.equal(bad.beatUnit, 4);
 });
+
+test('each lane picks the orders its Shape moves through (Blossom Down reachable)', () => {
+  const l = lane({ notes: [64, 67, 71, 74], shapes: ['up', 'blossom-down', 'pendulum'], shape: 0.5, interval: 4 });
+  const out = l.steps(0, 4);
+  assert.ok(out.every(s => s.order === 'blossom-down'));
+  assert.deepEqual(out.map(s => s.midi), arpeggioSequence([64, 67, 71, 74], 'blossom-down'));
+  const bad = new ArpLane({ settings: { shapes: ['off', 'euclidean', 'nope'] as never } }).settings.shapes;
+  assert.deepEqual([...bad], [...LANE_SHAPES]);
+  assert.equal(new ArpLane({ settings: { shapes: ['up', 'down', 'walk', 'random', 'pendulum'] } }).settings.shapes.length, 4);
+});
+
+test('seek: a Play from an earlier beat moves the grid there and keeps the counts', () => {
+  const l = lane();
+  l.steps(40, 42); // steps 0..3 at 40, 40.5, 41, 41.5
+  l.seek(0);
+  const out = l.steps(0, 1);
+  assert.deepEqual(out.map(s => s.beat), [0, 0.5]);
+  assert.deepEqual(out.map(s => s.step), [4, 5]);
+  assert.deepEqual(notes(out), [64, 67]); // the 5th and 6th notes, not the root again
+});

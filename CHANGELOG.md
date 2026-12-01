@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.17.0] - 2026-12-01
+
+For VANE (Peter, 2026-12-01: "let's start trying things"; each lane picks its Shape's orders so Blossom Down and the
+rest are reachable). No change to any note stream; a lane without `shapes` plays exactly as in 0.16.0.
+
+- `ArpLaneSettings.shapes`: the 2–4 orders Shape moves through, left to right (default `LANE_SHAPES`).
+  `LANE_SHAPE_ORDERS`: the orders allowed (every arp order but Off and Euclidean).
+- `ArpLane.seek(beat)`: the host's clock moved (a Play from an earlier bar); the next step is the grid line there and
+  the counts are kept.
+
 ## [0.16.0] - 2026-12-01
 
 For VANE, the new arp module (Peter, 2026-12-01: "Go with A and start building"): an arp that never restarts. No
