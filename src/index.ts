@@ -11,6 +11,7 @@ export * from './notes.js';
 export * from './chord-pads.js';
 export * from './chord-pad-timing.js';
 export * from './key-arp.js';
+export * from './arp-lane.js';
 export * from './random.js';
 export * from './events.js';
 export * from './generator.js';

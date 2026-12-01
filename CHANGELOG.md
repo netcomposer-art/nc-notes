@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.16.0] - 2026-12-01
+
+For VANE, the new arp module (Peter, 2026-12-01: "Go with A and start building"): an arp that never restarts. No
+change to any existing note stream (the golden test still replays ASTRID's streams exactly); the contract stays v1.
+
+- `ArpLane` (`arp-lane.ts`): a note pool plus continuous settings (Shape 0–1 across Up, Up/Down, Converge, Random;
+  Density 0–1 spread evenly over the bar; Range 1–4 octaves with a fractional top octave; Rotate; Gate; Velocity;
+  rate) as steps on the host's beat grid. Steps taken and notes played never reset: a setting, a new pool or a new
+  rate lands on the next step. A new rate takes the next line of its grid. Seeded by default.
+- Time signature per lane (Peter, 2026-12-01: "add time signature as an adjustable param in VANE"): `barBeats`
+  (1–16) over `beatUnit` (2, 4, 8, 16), default 4/4. Density spreads over the lane's own bar; `accent` (0–1) lifts
+  its first step. Bars count from beat 0, so a 5/4 lane against the Studio's 4/4 meets it again every 5 bars. Each
+  step reports its `bar` and `downbeat`.
+- `sanitizeLane`, `DEFAULT_LANE`, `laneBarLength`, `LANE_SHAPES`, `LANE_BEAT_UNITS`, `LANE_MAX_BAR_BEATS`,
+  `LANE_MAX_NOTES`, `LANE_MAX_OCTAVES`.
+
 ## [0.15.0] - 2026-11-27
 
 For LUPA's pattern passes (Peter, 2026-11-27: "one pass per pattern"): PETRA's "Warehouse" has a chance step, so each
