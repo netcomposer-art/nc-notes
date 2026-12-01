@@ -13,8 +13,12 @@ import { seededRandom } from './random.js';
  * of the new rate after the last step. Pure: beats in, beats out; the host maps them to its clock.
  */
 
-/** The orders Shape moves through, left to right: Up, Up/Down, Converge (outside-in), Random. */
+/** The orders Shape moves through by default, left to right: Up, Up/Down, Converge (outside-in), Random. */
 export const LANE_SHAPES: readonly ArpOrder[] = ['up', 'up-down', 'outside-in', 'random'];
+/** Orders a lane's Shape can move through: every arp order but Off and Euclidean (Density does that job). */
+export const LANE_SHAPE_ORDERS: readonly ArpOrder[] = ['up', 'down', 'up-down', 'up-down-repeat', 'random', 'as-played',
+  'outside-in', 'inside-out', 'pendulum', 'blossom-up', 'blossom-down', 'low-and-up', 'low-and-down', 'hi-and-up',
+  'hi-and-down', 'walk'];
 /** Time signature limits: 1–16 beats to the bar, on a 2, 4, 8 or 16 note. */
 export const LANE_MAX_BAR_BEATS = 16;
 export const LANE_BEAT_UNITS: readonly number[] = [2, 4, 8, 16];
@@ -26,8 +30,13 @@ export interface ArpLaneSettings {
   notes: readonly number[];
   /** Steps per whole note (nc-notes rates: 8 = 1/8, 16/3 = 1/8 dotted, 12 = 1/8 triplet). */
   interval: number;
-  /** 0–1 across LANE_SHAPES. In between, each step picks one of the two neighbours by chance. */
+  /** 0–1 across `shapes`. In between, each step picks one of the two neighbours by chance. */
   shape: number;
+  /**
+   * The 2–4 orders Shape moves through, left to right (Peter, 2026-12-01: each lane picks them, so Blossom Down and
+   * the rest are reachable without a dropdown while playing). Default LANE_SHAPES.
+   */
+  shapes: readonly ArpOrder[];
   /** 0–1: share of each bar's steps that play, spread evenly over the bar. 1 = every step, 0 = silent. */
   density: number;
   /** 1–4 octaves, continuous. The fraction is the chance a note of the top octave stays up (else it plays an octave down). */
@@ -50,7 +59,7 @@ export interface ArpLaneSettings {
 }
 
 export const DEFAULT_LANE: ArpLaneSettings = {
-  notes: [], interval: 8, shape: 0, density: 1, range: 1, rotate: 0, gate: 75, velocity: 0.8,
+  notes: [], interval: 8, shape: 0, shapes: LANE_SHAPES, density: 1, range: 1, rotate: 0, gate: 75, velocity: 0.8,
   barBeats: 4, beatUnit: 4, accent: 0,
 };
 
@@ -89,6 +98,7 @@ export function sanitizeLane(raw: Partial<ArpLaneSettings> | null | undefined): 
     notes,
     interval: normalizeInterval(r.interval, DEFAULT_LANE.interval),
     shape: clamp(r.shape, 0, 1, DEFAULT_LANE.shape),
+    shapes: laneShapes(r.shapes),
     density: clamp(r.density, 0, 1, DEFAULT_LANE.density),
     range: clamp(r.range, 1, LANE_MAX_OCTAVES, DEFAULT_LANE.range),
     rotate: clamp(r.rotate, 0, 1, DEFAULT_LANE.rotate),
@@ -98,6 +108,13 @@ export function sanitizeLane(raw: Partial<ArpLaneSettings> | null | undefined): 
     beatUnit: LANE_BEAT_UNITS.includes(r.beatUnit as number) ? r.beatUnit as number : DEFAULT_LANE.beatUnit,
     accent: clamp(r.accent, 0, 1, DEFAULT_LANE.accent),
   };
+}
+
+/** 2–4 known orders (Off and Euclidean left out), else the default. */
+function laneShapes(raw: unknown): readonly ArpOrder[] {
+  if (!Array.isArray(raw)) return LANE_SHAPES;
+  const list = raw.filter((o): o is ArpOrder => typeof o === 'string' && LANE_SHAPE_ORDERS.includes(o as ArpOrder)).slice(0, 4);
+  return list.length >= 2 ? list : LANE_SHAPES;
 }
 
 /** The pool spread over `octaves` whole octaves, low to high, inside MIDI range. */
@@ -136,7 +153,7 @@ export class ArpLane {
   }
 
   /** Current settings (a copy). */
-  get settings(): ArpLaneSettings { return { ...this.s, notes: [...this.s.notes] }; }
+  get settings(): ArpLaneSettings { return { ...this.s, notes: [...this.s.notes], shapes: [...this.s.shapes] }; }
 
   /** Steps taken and notes played so far. */
   get place(): { steps: number; played: number } { return { steps: this.taken, played: this.played }; }
@@ -212,10 +229,11 @@ export class ArpLane {
 
   /** Shape: the order for this step (between two neighbours, picked by chance). */
   private orderFor(): ArpOrder {
-    const pos = this.s.shape * (LANE_SHAPES.length - 1);
+    const shapes = this.s.shapes;
+    const pos = this.s.shape * (shapes.length - 1);
     const lo = Math.floor(pos + EPS), frac = pos - lo;
-    if (lo >= LANE_SHAPES.length - 1) return LANE_SHAPES[LANE_SHAPES.length - 1];
-    if (frac <= EPS) return LANE_SHAPES[lo];
-    return this.random() < frac ? LANE_SHAPES[lo + 1] : LANE_SHAPES[lo];
+    if (lo >= shapes.length - 1) return shapes[shapes.length - 1];
+    if (frac <= EPS) return shapes[lo];
+    return this.random() < frac ? shapes[lo + 1] : shapes[lo];
   }
 }
