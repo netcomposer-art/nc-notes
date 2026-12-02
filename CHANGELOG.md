@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.18.0] - 2026-12-02
+
+For VANE's Drone lane (Peter, 2026-12-02: "tempo adjust … half note to stutter speed"). A lane playing a named rate
+plays exactly as in 0.17.0.
+
+- `ArpLane` takes any rate from a whole note to a 1/128 (`interval` 1–128 steps per whole note), not only the named
+  rates, so a rate can stutter (1/64, 1/128) or glide (Free). `laneInterval(v)`, `LANE_MIN_INTERVAL`,
+  `LANE_MAX_INTERVAL`. Out of range or not a number: the default, as before.
+
 ## [0.17.0] - 2026-12-01
 
 For VANE (Peter, 2026-12-01: "let's start trying things"; each lane picks its Shape's orders so Blossom Down and the
