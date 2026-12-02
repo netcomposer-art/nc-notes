@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.19.0] - 2026-12-02
+
+Global LFOs (Peter, 2026-12-02: "a global LFO source that can be tapped into by every instrument"). Nothing else
+changes.
+
+- `GlobalLfos` / `GlobalLfo` (wave, Hz or Sync, Grid), `sanitizeGlobalLfos`, `DEFAULT_GLOBAL_LFOS`, `LFO_WAVES`,
+  `LFO_SYNC`, `LFO_GRIDS`. `lfoValue(lfo, index, { beat, seconds, bpm })` (−1…1): every instrument computes the same
+  value from the settings and its clock (Hz on audio seconds, Sync on beats, Grid holds on beat steps, random waves
+  seeded by LFO and cycle). `waveAt`, `lfoRandom`, `lfoSummary`.
+
 ## [0.18.0] - 2026-12-02
 
 For VANE's Drone lane (Peter, 2026-12-02: "tempo adjust … half note to stutter speed"). A lane playing a named rate
