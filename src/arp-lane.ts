@@ -88,6 +88,19 @@ const EPS = 1e-9;
 /** The first line of a `g`-beat grid at or after `beat` (grid lines are multiples of `g` from beat 0). */
 const gridLine = (beat: number, g: number) => Math.ceil(beat / g - EPS) * g + 0;
 
+/**
+ * The slowest and fastest a lane may step (0.18.0, VANE's Drone: "half note to stutter speed"): steps per whole note,
+ * 1 (a whole note) to 128 (a 1/128). Any value between is allowed, not only the named rates, so a rate can glide (Free).
+ */
+export const LANE_MIN_INTERVAL = 1;
+export const LANE_MAX_INTERVAL = 128;
+/** A lane's rate: a named rate as it is; any other number in range as it is; anything else the default. */
+export function laneInterval(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < LANE_MIN_INTERVAL - 1e-9 || v > LANE_MAX_INTERVAL + 1e-9)
+    return normalizeInterval(v, DEFAULT_LANE.interval);
+  return normalizeInterval(v, v);
+}
+
 /** Clamp every field to its range (unknown input in, usable settings out). */
 export function sanitizeLane(raw: Partial<ArpLaneSettings> | null | undefined): ArpLaneSettings {
   const r = raw ?? {};
@@ -96,7 +109,7 @@ export function sanitizeLane(raw: Partial<ArpLaneSettings> | null | undefined): 
     : [];
   return {
     notes,
-    interval: normalizeInterval(r.interval, DEFAULT_LANE.interval),
+    interval: laneInterval(r.interval),
     shape: clamp(r.shape, 0, 1, DEFAULT_LANE.shape),
     shapes: laneShapes(r.shapes),
     density: clamp(r.density, 0, 1, DEFAULT_LANE.density),

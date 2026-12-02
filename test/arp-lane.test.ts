@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ArpLane, LANE_SHAPES, arpeggioSequence, seededRandom, type ArpLaneSettings } from '../src/index.js';
+import { ArpLane, LANE_SHAPES, arpeggioSequence, laneInterval, seededRandom, type ArpLaneSettings } from '../src/index.js';
 
 const C = [60, 64, 67];
 const lane = (s: Partial<ArpLaneSettings> = {}, seed = 1) => new ArpLane({ random: seededRandom(seed), settings: { notes: C, ...s } });
@@ -110,7 +110,7 @@ test('a stalled host skips ahead and the count still matches time', () => {
 });
 
 test('unusable input is clamped, not thrown', () => {
-  const l = new ArpLane({ settings: { notes: [60, -1, 300, 60.5, 64] as number[], interval: 7, shape: 9, density: -2, range: 99, gate: 0 } });
+  const l = new ArpLane({ settings: { notes: [60, -1, 300, 60.5, 64] as number[], interval: 500, shape: 9, density: -2, range: 99, gate: 0 } });
   const s = l.settings;
   assert.deepEqual(s.notes, [60, 64]);
   assert.equal(s.interval, 8);
@@ -172,4 +172,26 @@ test('seek: a Play from an earlier beat moves the grid there and keeps the count
   assert.deepEqual(out.map(s => s.beat), [0, 0.5]);
   assert.deepEqual(out.map(s => s.step), [4, 5]);
   assert.deepEqual(notes(out), [64, 67]); // the 5th and 6th notes, not the root again
+});
+
+test('0.18.0: any rate from a whole note to 1/128, not only the named ones (VANE Drone: stutter and Free)', () => {
+  assert.equal(laneInterval(64), 64);
+  assert.equal(laneInterval(128), 128);
+  assert.equal(laneInterval(11.3), 11.3);
+  assert.equal(laneInterval(256), 8);
+  assert.equal(laneInterval(0.5), 8);
+  assert.equal(laneInterval('16'), 8);
+  const lane = new ArpLane({ settings: { notes: [50], interval: 128, gate: 50 } });
+  const s = lane.steps(0, 1);
+  assert.equal(s.length, 32);
+  assert.ok(Math.abs(s[1].beat - 1 / 32) < 1e-9);
+  // Gliding (Free): the rate changes every step; the lane goes on, never back.
+  let last = -1;
+  for (let i = 0; i < 64; i++) {
+    lane.set({ interval: 8 + i * 0.7 });
+    for (const st of lane.steps(1 + i * 0.25, 1.25 + i * 0.25)) {
+      assert.ok(st.beat > last);
+      last = st.beat;
+    }
+  }
 });
