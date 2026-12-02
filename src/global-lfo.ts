@@ -43,6 +43,12 @@ export interface GlobalLfo {
   hz: number;
   syncBeats: number;
   grid: string;
+  /**
+   * 0.20.0 (Peter, 2026-12-02, "Global LFOs — Amount and Offset", approved): how far it swings (0–1) and where it
+   * swings around (−1…1). Every instrument gets `offset + amount × wave`, held to −1…1. Absent: 1 and 0, as 0.19.0.
+   */
+  amount?: number;
+  offset?: number;
 }
 export interface GlobalLfos {
   v: 1;
@@ -52,10 +58,10 @@ export interface GlobalLfos {
 export const DEFAULT_GLOBAL_LFOS: GlobalLfos = {
   v: 1,
   lfos: [
-    { wave: 'sine', mode: 'hz', hz: 0.25, syncBeats: 16, grid: 'off' },
-    { wave: 'triangle', mode: 'sync', hz: 0.5, syncBeats: 16, grid: 'off' },
-    { wave: 'random-hold', mode: 'hz', hz: 1.2, syncBeats: 4, grid: 'off' },
-    { wave: 'random-smooth', mode: 'sync', hz: 0.1, syncBeats: 64, grid: 'off' },
+    { wave: 'sine', mode: 'hz', hz: 0.25, syncBeats: 16, grid: 'off', amount: 1, offset: 0 },
+    { wave: 'triangle', mode: 'sync', hz: 0.5, syncBeats: 16, grid: 'off', amount: 1, offset: 0 },
+    { wave: 'random-hold', mode: 'hz', hz: 1.2, syncBeats: 4, grid: 'off', amount: 1, offset: 0 },
+    { wave: 'random-smooth', mode: 'sync', hz: 0.1, syncBeats: 64, grid: 'off', amount: 1, offset: 0 },
   ],
 };
 
@@ -76,6 +82,8 @@ export function sanitizeGlobalLfos(raw: unknown): GlobalLfos {
         hz: num(x.hz, LFO_MIN_HZ, LFO_MAX_HZ, d.hz),
         syncBeats: LFO_SYNC.some(s => s.beats === x.syncBeats) ? x.syncBeats as number : d.syncBeats,
         grid: LFO_GRIDS.some(g => g.value === x.grid) ? x.grid as string : d.grid,
+        amount: num(x.amount, 0, 1, 1),
+        offset: num(x.offset, -1, 1, 0),
       };
     }),
   };
@@ -125,8 +133,19 @@ export function lfoValue(l: GlobalLfo, index: number, at: LfoClock): number {
     beat = start;
   }
   const cycles = l.mode === 'sync' ? beat / l.syncBeats : seconds * l.hz;
-  const v = waveAt(l.wave, cycles, index);
-  return Math.max(-1, Math.min(1, v));
+  return lfoShape(l, waveAt(l.wave, cycles, index));
+}
+
+/** A wave value (−1…1) through the LFO's Amount and Offset: `offset + amount × v`, held to −1…1. */
+export function lfoShape(l: Pick<GlobalLfo, 'amount' | 'offset'>, v: number): number {
+  const a = l.amount ?? 1, o = l.offset ?? 0;
+  const x = o + a * v;
+  return x < -1 ? -1 : x > 1 ? 1 : x;
+}
+
+/** Where an LFO can reach with its Amount and Offset: [low, high] within −1…1. */
+export function lfoRange(l: Pick<GlobalLfo, 'amount' | 'offset'>): [number, number] {
+  return [lfoShape(l, -1), lfoShape(l, 1)];
 }
 
 /** "Sine 0.25 Hz", "Triangle 4 bars", "S&H 1.20 Hz · 1/8": how a source list names a Global LFO. */
@@ -136,5 +155,8 @@ export function lfoSummary(l: GlobalLfo): string {
     ? (LFO_SYNC.find(s => s.beats === l.syncBeats)?.label ?? '')
     : `${l.hz < 1 ? l.hz.toFixed(2) : l.hz.toFixed(l.hz < 10 ? 2 : 1)} Hz`;
   const grid = l.grid !== 'off' ? ` · ${LFO_GRIDS.find(g => g.value === l.grid)?.label ?? ''}` : '';
-  return `${w} ${rate}${grid}`;
+  const a = l.amount ?? 1, o = l.offset ?? 0;
+  const amount = a < 1 ? ` · ${Math.round(a * 100)}%` : '';
+  const offset = o !== 0 ? ` ${o > 0 ? '+' : '−'}${Math.round(Math.abs(o) * 100)}%` : '';
+  return `${w} ${rate}${grid}${amount}${offset}`;
 }
