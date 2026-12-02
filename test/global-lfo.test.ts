@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_GLOBAL_LFOS, lfoRandom, lfoSummary, lfoValue, sanitizeGlobalLfos, waveAt } from '../src/index.js';
+import { DEFAULT_GLOBAL_LFOS, lfoRandom, lfoRange, lfoShape, lfoSummary, lfoValue, sanitizeGlobalLfos, waveAt } from '../src/index.js';
 
 test('0.19.0 Global LFOs: four, sanitized; unknown input is the defaults', () => {
   const s = sanitizeGlobalLfos({ lfos: [{ wave: 'square', mode: 'sync', syncBeats: 8, grid: '1/8', hz: 99 }, null] });
   assert.equal(s.lfos.length, 4);
-  assert.deepEqual(s.lfos[0], { wave: 'square', mode: 'sync', hz: 20, syncBeats: 8, grid: '1/8' });
+  assert.deepEqual(s.lfos[0], { wave: 'square', mode: 'sync', hz: 20, syncBeats: 8, grid: '1/8', amount: 1, offset: 0 });
   assert.deepEqual(s.lfos[1], DEFAULT_GLOBAL_LFOS.lfos[1]);
   assert.deepEqual(sanitizeGlobalLfos('junk'), DEFAULT_GLOBAL_LFOS);
 });
@@ -44,4 +44,22 @@ test('names for source lists', () => {
   assert.equal(lfoSummary(DEFAULT_GLOBAL_LFOS.lfos[0]), 'Sine 0.25 Hz');
   assert.equal(lfoSummary(DEFAULT_GLOBAL_LFOS.lfos[1]), 'Triangle 4 bars');
   assert.equal(lfoSummary({ ...DEFAULT_GLOBAL_LFOS.lfos[2], grid: '1/8' }), 'S&H 1.20 Hz · 1/8');
+});
+
+test('0.20.0 Amount and Offset: scale and shift the wave, held to −1…1; absent means 1 and 0', () => {
+  assert.equal(lfoShape({}, 0.5), 0.5);
+  assert.equal(lfoShape({ amount: 0.5, offset: 0.5 }, 1), 1);
+  assert.equal(lfoShape({ amount: 0.5, offset: 0.5 }, -1), 0);
+  assert.equal(lfoShape({ amount: 1, offset: 0.5 }, 1), 1);
+  assert.deepEqual(lfoRange({ amount: 0.3, offset: 0 }), [-0.3, 0.3]);
+  const sq = { wave: 'square' as const, mode: 'hz' as const, hz: 1, syncBeats: 4, grid: 'off', amount: 0.5, offset: 0.5 };
+  assert.equal(lfoValue(sq, 0, { beat: 0, seconds: 0.1, bpm: 120 }), 1);
+  assert.equal(lfoValue(sq, 0, { beat: 0, seconds: 0.6, bpm: 120 }), 0);
+  const s = sanitizeGlobalLfos({ v: 1, lfos: [{ wave: 'sine', amount: 3, offset: -2 }, {}] });
+  assert.equal(s.lfos[0].amount, 1);
+  assert.equal(s.lfos[0].offset, -1);
+  assert.equal(s.lfos[1].amount, 1);
+  assert.equal(s.lfos[1].offset, 0);
+  assert.equal(lfoSummary(sq), 'Square 1.00 Hz · 50% +50%');
+  assert.equal(lfoSummary({ ...sq, amount: 1, offset: 0 }), 'Square 1.00 Hz');
 });

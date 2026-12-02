@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.20.0] - 2026-12-02
+
+Global LFO Amount and Offset (Peter, 2026-12-02: "Need a way to control the amplitude for each LFO wave"; mockup
+"Global LFOs — Amount and Offset", approved). An LFO without them plays exactly as in 0.19.0.
+
+- `GlobalLfo.amount` (0–1, how far it swings) and `offset` (−1…1, where it swings around); `sanitizeGlobalLfos`
+  keeps them (absent: 1 and 0). `lfoValue` returns `offset + amount × wave`, held to −1…1. `lfoShape(lfo, v)`,
+  `lfoRange(lfo)`. `lfoSummary` adds them when set ("Sine 0.25 Hz · 50% +50%").
+
 ## [0.19.0] - 2026-12-02
 
 Global LFOs (Peter, 2026-12-02: "a global LFO source that can be tapped into by every instrument"). Nothing else
