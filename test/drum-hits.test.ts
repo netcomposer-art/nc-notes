@@ -68,6 +68,10 @@ test('0.21.0 any, perBar, off, and long-past hits forgotten', () => {
   assert.equal(t.perBar('snare', 4), 0);
   t.add([kick(100)]);
   assert.equal(t.between('kick', -10, 200).length, 1);
+  // The clock started again: what was heard before is gone.
+  t.add([kick(0)]);
+  assert.deepEqual(t.between('kick', -10, 200).map(h => h.beat), [0]);
+  t.add([kick(100)]);
   const v = t.version;
   t.clear();
   assert.ok(t.version > v);

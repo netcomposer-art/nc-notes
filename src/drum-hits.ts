@@ -170,9 +170,14 @@ export class HitTrack {
     else this.add(message.events);
   }
 
+  /** The newest beat heard. */
+  private newest = -Infinity;
+
   add(events: readonly Hit[]): void {
     if (!events.length) return;
-    let newest = -Infinity;
+    // A hit far behind the newest: the clock started again from an earlier beat. What was heard is from before.
+    if (events.some(e => e.beat < this.newest - HIT_KEEP_BEATS)) this.clear();
+    let newest = this.newest;
     for (const e of events) {
       this.insert(e.voice, e);
       this.insert('any', e);
@@ -185,11 +190,13 @@ export class HitTrack {
       if (list.length - cut > MAX_PER_VOICE) cut = list.length - MAX_PER_VOICE;
       if (cut) list.splice(0, cut);
     }
+    this.newest = newest;
     this.version++;
   }
 
   /** Drop the hits from `atBeat` on (else all). */
   clear(atBeat?: number): void {
+    if (atBeat === undefined) this.newest = -Infinity;
     for (const [voice, list] of this.lists) {
       if (atBeat === undefined) this.lists.delete(voice);
       else {
