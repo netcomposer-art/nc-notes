@@ -219,8 +219,20 @@ export class ArpLane {
     return out;
   }
 
-  private take(beat: number): LaneStep {
-    const s = this.s, step = this.taken++, g = this.stepBeats;
+  /**
+   * One step at `beat`, clocked by the host instead of the rate grid (0.21.0; VANE, Peter 2026-12-03: a lane that
+   * steps on each hi-hat). `spanBeats` is the time to the next step as the host sees it (the last gap between hits):
+   * Gate is a share of it. Density is each step's chance to play, so thinning keeps the melody's order. The rate grid
+   * is left as it was; after clocked steps, `seek` the grid back to the clock.
+   */
+  stepAt(beat: number, spanBeats: number): LaneStep {
+    const step = this.take(beat, Math.max(1 / 64, spanBeats));
+    this.last = beat;
+    return step;
+  }
+
+  private take(beat: number, clocked?: number): LaneStep {
+    const s = this.s, step = this.taken++, g = clocked ?? this.stepBeats;
     const lengthBeats = g * s.gate / 100;
     const order = this.orderFor();
     // The lane's own bar: where this step sits in it, and how many steps it holds at this rate.
@@ -230,7 +242,9 @@ export class ArpLane {
     const downbeat = inBar === 0 && Math.abs(beat - bar * barLen) < g / 2;
     const perBar = Math.max(1, Math.min(64, Math.round(barLen / g)));
     const hits = Math.round(s.density * perBar);
-    const hit = hits > 0 && euclidHit({ hits, steps: perBar, rotate: 0 }, inBar);
+    const hit = clocked !== undefined
+      ? s.density >= 1 - EPS || (s.density > EPS && this.random() < s.density)
+      : hits > 0 && euclidHit({ hits, steps: perBar, rotate: 0 }, inBar);
     const rest = { beat, midi: null, velocity: 0, lengthBeats, step, order, bar, downbeat };
     if (!hit || !s.notes.length) return rest;
     const octaves = Math.ceil(s.range - EPS);

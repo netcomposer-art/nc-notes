@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.21.0] - 2026-12-03
+
+Drum hits as a modulation source (Peter, 2026-12-03: "make PETRA a modulation source so I can tie a filter open/close
+to the kick or a note change to the hi hat"; mockup "PETRA — the drums as a modulation source", approved). Nothing
+else changes.
+
+- `drum-hits.ts`: `DRUM_VOICES` (PETRA's eleven, with their GM notes), source ids `hits:<voice>` and `hits:any`
+  (`hitSourceId`, `hitSourceVoice`, `hitSourceLabel`). `HitShape` (Hit: Decay, Velocity; Step: Random / Up /
+  Up-down over 2–16 steps), `sanitizeHitShape`, `HIT_DECAYS`, `hitRange`. The hits bus's messages (`hits`,
+  `hits-off`), `sanitizeHitsMessage`. `HitTrack`: every hit heard, by voice; `value(voice, shape, beat)` (Hit 0…1,
+  Step −1…1; no allocation, so it runs on an audio thread), `perBar`, `heard`, `between`.
+- `ArpLane.stepAt(beat, spanBeats)`: a step clocked by the host (VANE: a lane that steps on each hi-hat). Gate is a
+  share of the gap; Density is each step's chance. The lane keeps its place.
+
 ## [0.20.0] - 2026-12-02
 
 Global LFO Amount and Offset (Peter, 2026-12-02: "Need a way to control the amplitude for each LFO wave"; mockup

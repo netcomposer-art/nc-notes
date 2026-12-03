@@ -18,6 +18,7 @@ nc-notes was created by [Peter Semmelhack](https://psem.me/).
 | `chord-pads.ts` | The sixteen chord pads: favorites to pads, reorder, star, `padPatch` (what a pad click changes), both root modes. |
 | `chord-pad-timing.ts` | When a pad click lands while playing (the next beat whose notes aren't queued yet). |
 | `key-arp.ts` | The keyboard arp's pure parts: `HeldArp` (held and latched keys), `arpPattern`, `arpStepAt`, locked sequences (`sanitizeSequence`, `retuneSequence`). |
+| `drum-hits.ts` | Drum hits as a modulation source: the hits bus's messages, `HitTrack` (every hit heard, by voice) and its Hit and Step shapes, read on any clock. |
 | `arp-lane.ts` | `ArpLane`, VANE's arp that never restarts: a note pool and continuous Shape, Density, Range, Rotate, Gate, Accent, rate and time signature, as steps on the beat grid. No setting, chord or rate change resets its count. |
 | `rates.ts` | Generator and arp rates: straight, dotted and triplet values of `interval`. |
 | `follow.ts` | `PitchFollower` and `followPitch`: an instrument that keeps its own rhythm and takes the pitch (OLIVE Bass, NYX). |
